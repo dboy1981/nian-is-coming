@@ -1,0 +1,291 @@
+/* 画面铺满整页，数字、按钮和面板叠在上面。颜色在 theme.css 里改。
+   竖着拿（data-shape="tall"）：数字在上面一排，菜单在下面一排。
+   横着拿和电脑上（data-shape="wide"）：数字和菜单在地图左边，按钮和钟在右边。 */
+* { box-sizing: border-box; margin: 0; }
+
+:root {
+  /* 躲开刘海、圆角和底部横条 */
+  --top: max(8px, env(safe-area-inset-top));
+  --right: max(8px, env(safe-area-inset-right));
+  --bottom: max(8px, env(safe-area-inset-bottom));
+  --left: max(8px, env(safe-area-inset-left));
+  --tall: 90px; /* 下面那排菜单有多高 */
+  overscroll-behavior: none;
+}
+
+body {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font: 16px/1.5 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  /* 手指点来点去是在玩，不是在滚动、缩放或选字 */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#game { position: absolute; inset: 0; background: var(--back); isolation: isolate; }
+#game canvas { display: block; }
+/* 只用来量刘海和底部横条有多宽，看不见 */
+#safe {
+  position: absolute;
+  visibility: hidden;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+button {
+  min-height: 48px;
+  padding: 8px 28px;
+  color: var(--button-ink);
+  background: var(--button);
+  border: 0;
+  border-radius: var(--round);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:disabled { opacity: .55; cursor: default; }
+button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+kbd { display: none; font: 700 11px/1 system-ui, sans-serif; }
+.icon { display: inline-block; flex: none; image-rendering: pixelated; }
+.icon[data-name="nian"] { width: 26px; height: 22px; }
+.icon[data-name="swift"] { width: 26px; height: 18px; }
+.icon[data-name="shell"] { width: 30px; height: 25px; }
+.icon[data-name="ball"] { width: 15px; height: 16px; }
+.icon[data-name="boss"] { width: 39px; height: 34.5px; }
+
+/* 福、铜钱、几点了 */
+#hud {
+  position: absolute;
+  inset: var(--top) var(--right) auto var(--left);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+#hud p, #hud button { background: var(--glass); border-radius: var(--round); }
+#hud p { display: flex; align-items: center; gap: 5px; height: 44px; padding: 0 9px 0 7px; font-size: 18px; }
+#hud img { width: 24px; height: 24px; }
+#hud button { flex: none; width: 44px; min-height: 44px; padding: 10px; color: inherit; pointer-events: auto; }
+#hud button:first-of-type { margin-left: auto; }
+#hud svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+[data-do="sound"][aria-pressed="true"] .waves, [data-do="sound"][aria-pressed="false"] .cross { display: none; }
+#hud #when { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; padding: 0 9px; line-height: 1.15; white-space: nowrap; }
+#when span { font-size: 12px; opacity: .85; }
+#fu.low b { color: var(--alarm); }
+.shake { animation: shake .36s; }
+@keyframes shake {
+  20%, 60% { transform: translateX(-4px); }
+  40%, 80% { transform: translateX(4px); }
+}
+
+/* 玩的时候冒出来的一句提示 */
+#say {
+  position: absolute;
+  top: calc(var(--top) + 52px);
+  left: 50%;
+  width: max-content;
+  max-width: min(92vw, 420px);
+  padding: 5px 14px;
+  text-align: center;
+  background: var(--glass);
+  border-radius: var(--round);
+  opacity: 0;
+  transform: translate(-50%, -6px);
+  transition: opacity .25s, transform .25s;
+  pointer-events: none;
+}
+#say.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* 下面一排：预告、摆塔、升级，三样轮流出现。字多了往上长高 */
+#bar { position: absolute; left: var(--left); right: calc(var(--right) + 74px); bottom: var(--bottom); }
+#bar > * { display: none; width: 100%; min-height: var(--tall); }
+#bar[data-mode="wait"] #call, #bar[data-mode="build"] #build, #bar[data-mode="manage"] #manage { display: grid; }
+#bar button { min-height: 44px; color: var(--ink); background: var(--glass); }
+#bar button:hover { background: var(--glass-lit); }
+#bar button:active { transform: scale(.97); }
+
+#call { grid-template-columns: 1fr auto; align-content: center; align-items: center; gap: 2px 8px; padding: 6px 12px; font-size: 14px; line-height: 1.3; text-align: left; }
+#call .who { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; min-height: 34px; }
+#call .who span { display: flex; align-items: center; gap: 3px; }
+#call .early { color: var(--gold); }
+#call.idle { cursor: default; }
+
+#build { grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.card, #manage button { position: relative; }
+#call { position: relative; }
+.card { display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; align-items: center; gap: 0 3px; padding: 0 1px 2px; border-top: 3px solid var(--tone); font-size: 13px; line-height: 1.2; white-space: nowrap; animation: rise .16s backwards; }
+.card:nth-child(2) { animation-delay: .03s; }
+.card:nth-child(3) { animation-delay: .06s; }
+.card:nth-child(4) { animation-delay: .09s; }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+.card .icon, .does { grid-column: 1 / -1; justify-self: center; }
+.card .icon { width: 42px; height: 52px; background-size: 126px 57px !important; background-position-y: 100% !important; } /* 一个像素画成一格半，脚下多出来的裁掉 */
+.does { font-size: 12px; font-weight: 400; opacity: .85; }
+.price { display: inline-flex; align-items: center; gap: 3px; color: var(--gold); font-variant-numeric: tabular-nums; }
+.price:not(:empty)::before { content: ""; width: 12px; height: 12px; background: url(../assets/icon-coin.png) 0 0 / 100% 100%; image-rendering: pixelated; }
+.poor .icon { opacity: .45; filter: grayscale(.6); }
+.poor .price { color: var(--alarm); }
+
+#manage { grid-template: 1fr 46px / 1fr 1fr; gap: 5px; }
+#manage p { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; padding: 2px 10px; background: var(--glass); border-radius: var(--round); font-size: 14px; line-height: 1.5; }
+#manage .note { font-size: 12px; opacity: .9; }
+#manage button { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 4px; font-size: 15px; }
+#manage .full { opacity: .6; }
+
+/* 右下角：倍速和钟。分出胜负就收起来 */
+#bar[data-mode="over"] ~ #side { visibility: hidden; }
+#side { position: absolute; right: var(--right); bottom: var(--bottom); display: grid; justify-items: end; gap: 8px; }
+#side button { position: relative; color: var(--ink); background: var(--glass); }
+#speed { width: 52px; min-height: 44px; padding: 0; font-size: 14px; }
+#speed[aria-pressed="true"] { color: var(--button-ink); background: var(--button); }
+#bell { display: grid; justify-items: center; align-content: center; width: 68px; height: var(--tall); padding: 0; overflow: hidden; font-size: 13px; line-height: 1.3; background: var(--red) !important; }
+#bell img { width: 42px; height: 42px; }
+#bell:active, #speed:active { transform: scale(.95); }
+/* 敲完要歇一会儿，暗下去的部分慢慢退掉 */
+#bell::after { content: ""; position: absolute; inset: 0; background: rgb(14 16 44 / .72); transform: scaleY(var(--wait, 0)); transform-origin: top; pointer-events: none; }
+#bell span { position: relative; z-index: 1; }
+
+/* 面板 */
+dialog {
+  inset: 0;
+  width: min(88vw, 340px);
+  max-height: calc(100% - 24px);
+  margin: auto;
+  padding: 26px 24px;
+  overflow: auto;
+  color: inherit;
+  text-align: center;
+  background: var(--panel);
+  border: 0;
+  border-radius: calc(var(--round) * 2);
+}
+dialog[open] { display: grid; justify-items: center; gap: 12px; }
+dialog p + button { margin-top: 6px; } /* 按钮有一圈描边，离上面的字远一点 */
+dialog::backdrop { background: var(--shade); }
+/* 赢了要看满天烟花，后面不压暗，面板放低一些 */
+#won { margin-bottom: max(24px, 10vh); }
+#won::backdrop { background: none; }
+h1 { font-size: 0; line-height: 0; }
+h1 img { width: min(84vw, 480px, 100vh); height: auto; }
+h2 { font-size: 26px; line-height: 1.3; color: var(--gold); }
+#say, dialog p { text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; } /* 只在标点后面换行，每行差不多长。Safari 还要靠 shell.js 在标点后面放的 <wbr> */
+.small { font-size: 14px; opacity: .9; }
+
+/* 开始画面占满整页，点哪里都能开始。标题在上，按钮在下，中间留给画面 */
+#start {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: max(7vh, var(--top)) max(20px, var(--right)) max(7vh, var(--bottom)) max(20px, var(--left));
+  align-content: space-between;
+  background: var(--cover);
+  border-radius: 0;
+}
+#start button { min-width: 200px; margin-bottom: 10px; font-size: 20px; }
+#start p { font-weight: 600; font-size: clamp(16px, 1.6vw, 22px); }
+#start .small { font-size: clamp(14px, 1.2vw, 16px); }
+#start h1 { margin-bottom: 12px; }
+
+/* 数字和按钮开始玩了才有，提示只在玩的时候有。按键说明跟着玩家正在用的方式走 */
+:root:is([data-phase="loading"], [data-phase="ready"]) #hud,
+:root:not([data-phase="playing"], [data-phase="paused"]) :is(#bar, #side),
+:root:not([data-phase="playing"]) #say,
+:root[data-input="touch"] .by-keys,
+:root[data-input="keys"] .by-touch { display: none; }
+
+/* 用键盘的时候，按钮角上写着按哪个键 */
+:root[data-input="keys"] #bar kbd, :root[data-input="keys"] #side kbd {
+  display: block;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  padding: 2px 4px;
+  color: var(--ink);
+  background: rgb(14 16 44 / .75);
+  border-radius: 3px;
+}
+
+/* 横着放：数字和菜单靠在地图左边，按钮和钟靠在右边 */
+[data-shape="wide"] {
+  --column: clamp(128px, calc(var(--map-left) - 24px), 232px);
+  --column-left: max(var(--left), calc(var(--map-left) - var(--column) - 14px));
+}
+[data-shape="wide"] #hud p { height: 32px; font-size: 16px; }
+[data-shape="wide"] #hud #when { flex-direction: row; align-items: center; gap: 7px; }
+[data-shape="wide"] #hud button { position: absolute; top: 0; right: 0; }
+[data-shape="wide"] #hud button:last-of-type { top: 50px; }
+[data-shape="wide"] #bar { --tall: 168px; left: var(--column-left); right: auto; width: var(--column); }
+[data-shape="wide"] #build { grid-template-columns: 1fr 1fr; }
+[data-shape="wide"] { --tall: 82px; }
+[data-shape="wide"] #call { min-height: 82px; }
+[data-shape="wide"] #manage { grid-template: 1fr 44px 44px / 1fr; min-height: 0; }
+[data-shape="wide"] #manage p { align-content: center; }
+/* 提示排在上面那排数字的右边 */
+[data-shape="wide"] #say { top: var(--top); left: calc(50% + 105px); max-width: calc(100% - 350px); padding: 4px 12px; font-size: 14px; }
+/* 开始画面：标题小一点，字写成一行，让出中间的画面 */
+[data-shape="wide"] { --cover: linear-gradient(rgb(20 20 62 / .9), rgb(20 20 62 / .7) 24%, transparent 36% 72%, rgb(20 20 62 / .88) 88%); }
+[data-shape="wide"] #start { padding-block: 5vh; }
+[data-shape="wide"] h1 img { width: min(46vw, 62vh); }
+[data-shape="wide"] #start br { display: none; }
+
+/* 电脑上地方大，写大一点，靠近地图放 */
+@media (min-width: 1000px) and (min-height: 600px) {
+  [data-shape="wide"] { --top: 14px; --bottom: 24px; }
+  [data-shape="wide"] #hud { left: var(--column-left); right: auto; width: calc(var(--map-right) + 74px - var(--column-left)); gap: 8px; }
+  [data-shape="wide"] #hud p { height: 44px; padding: 0 14px 0 10px; font-size: 21px; }
+  [data-shape="wide"] #when span { font-size: 15px; }
+  [data-shape="wide"] #bar { --tall: 236px; }
+  [data-shape="wide"] #say { left: 50%; max-width: 420px; padding: 8px 18px; font-size: 17px; }
+  [data-shape="wide"] #build { gap: 8px; }
+  [data-shape="wide"] .card { gap: 2px 6px; font-size: 17px; }
+  [data-shape="wide"] .card .icon { width: 56px; height: 66px; background-size: 168px 76px !important; }
+  [data-shape="wide"] .does { font-size: 14px; }
+  [data-shape="wide"] #call { gap: 6px 8px; padding: 12px 14px; font-size: 16px; }
+  [data-shape="wide"] #manage p { padding: 12px 14px; font-size: 17px; }
+  [data-shape="wide"] #manage .note { font-size: 14px; }
+  [data-shape="wide"] #side { right: auto; left: calc(var(--map-right) + 14px); justify-items: start; }
+  [data-shape="wide"] #bell { width: 84px; height: 100px; font-size: 15px; }
+  [data-shape="wide"] #bell img { width: 56px; height: 56px; }
+  [data-shape="wide"] #speed { width: 60px; min-height: 48px; }
+}
+/* 窄的时候卡片放不下一行字和大图，图画小一点，名字和价钱分两行 */
+@media (max-width: 385px), (orientation: landscape) and (max-width: 640px) {
+  :root { --tall: 82px; }
+  .card { grid-template-columns: auto; justify-items: center; font-size: 13px; }
+  .card .icon { width: 28px; height: 30px; background-size: 84px 38px !important; background-position-y: 60% !important; }
+  .does { order: 1; font-size: 11px; line-height: 1; }
+}
+@media (max-width: 350px) {
+  #hud { gap: 4px; }
+  #hud p { gap: 3px; padding: 0 5px; font-size: 16px; }
+  #hud img { width: 20px; height: 20px; }
+  #hud #when { padding: 0 6px; }
+  #when span { font-size: 11px; }
+}
+/* 折叠屏合起来只有 280 像素宽，五样东西还得排在一行里 */
+@media (max-width: 300px) {
+  #hud { gap: 3px; }
+  #hud p { gap: 2px; padding: 0 4px; font-size: 15px; }
+  #hud img { width: 17px; height: 17px; }
+  #hud #when { padding: 0 4px; }
+  #when span { font-size: 10px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #start { padding-block: 14px; }
+  #start h1 { margin-bottom: 6px; }
+  #start button { margin-bottom: 6px; }
+  dialog { padding: 16px; gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #say { transition: none; }
+  .card, .shake { animation: none; }
+}

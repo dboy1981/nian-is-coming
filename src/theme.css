@@ -1,0 +1,25 @@
+/* 这个游戏的颜色：除夕夜的深蓝，灯笼的红和金 */
+:root {
+  --ink: #fff3da;
+  --back: #1b2050;
+  --panel: #262a5c;
+  --glass: rgb(24 24 66 / .82);
+  --glass-lit: rgb(48 46 108 / .9);
+  --shade: rgb(12 14 44 / .6);
+  --cover: linear-gradient(rgb(20 20 62 / .92), rgb(20 20 62 / .72) 30%, transparent 46% 68%, rgb(20 20 62 / .85) 84%);
+  --button: #ffc23e;
+  --button-ink: #5a1a24;
+  --gold: #ffd76a;
+  --red: #a8283c;
+  --alarm: #ff9a86;
+  --round: 8px;
+}
+
+/* 面板像贴在墙上的年画：一道金边，一道红边 */
+dialog:not(#start) { box-shadow: inset 0 0 0 3px #ffc23e, inset 0 0 0 6px #7a1a34, 0 10px 40px rgb(8 8 30 / .5); }
+#won { background: rgb(150 30 52 / .92); }
+
+/* 像素图放大时不要糊 */
+img { image-rendering: pixelated; }
+#start p { text-shadow: 0 1px 4px #14143e, 0 0 10px #14143e; }
+.quiet { color: var(--ink); background: #434a8c; }
