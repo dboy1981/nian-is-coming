@@ -33,7 +33,6 @@ const game = new Phaser.Game({
   parent: stage,
   backgroundColor: '#1b2050',
   pixelArt: true,
-  banner: false,
   scale: { mode: Phaser.Scale.NONE },
   render: { maxLights: 32 },
   loader: { imageLoadType: 'HTMLImageElement' }, // 直接载入图片。默认的办法要用 blob: 地址，有的网页里不允许

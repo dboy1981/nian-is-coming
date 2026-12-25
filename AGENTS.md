@@ -39,7 +39,7 @@
 
 没有 Wishplay 就用 `python3 -m http.server 8000`，改完自己刷新。
 
-`tests/playtest.json` 只玩到第三波。改了按键、菜单或者规则，还要从头玩到尾，键盘、触屏各守到零点一次，大约六分钟。步骤写在 `tests/whole-game.json` 里，格式一样：用 `playtest` 工具时，把里面的 `runs` 一段一段交给它；`wishplay playtest .` 只认 `tests/playtest.json`，就临时把内容换成这一份，跑完再换回来。
+`tests/playtest.json` 只玩到第三波。改了按键、菜单或者规则，还要从头玩到尾，键盘、触屏各守到零点一次，大约六分钟。步骤写在 `tests/whole-game.json` 里，用 `wishplay playtest . --steps tests/whole-game.json` 跑；用 `playtest` 工具时，把里面的 `runs` 一段一段交给它。
 
 里面的自动玩家是 `tests/bot.js`。它看 `window.__GAME__.state()` 决定摆什么，自己会开两倍速。想看别的打法，在开始游戏以后加一步：
 
